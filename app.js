@@ -80,6 +80,8 @@ function finish() {
 }
 function go(i, focus = true) {
   clearInterval(interval);
+  document.body.className = "";
+  history.replaceState(null, "", "#lesson");
   index = i;
   save();
   const chapter = i < 4 ? 0 : i < 6 ? 1 : 2,
@@ -332,13 +334,18 @@ function pick(i) {
     (i >= 2 ? "同列的 2 弦与 4 弦一起拨。" : "");
   $("#board").innerHTML = board(s, f);
 }
-function quiz() {
-  const s = Math.floor(Math.random() * 6) + 1,
-    f = Math.floor(Math.random() * 5),
+const mistakes = new Set();
+let attempts = 0, correct = 0;
+function quiz(reviewing = false) {
+  const point = reviewing ? mistakes.values().next().value : Math.floor(Math.random() * 30);
+  const s = Math.floor(point / 5) + 1,
+    f = point % 5,
     y = 25 + 32 * (s - 1);
   const select = (id, opts) =>
     `<select aria-label="${id}">${opts.map((t) => "<option>" + t + "</option>").join("")}</select>`;
   $("section").innerHTML =
+    '<b id="stats"></b>' +
+    (reviewing ? "<h2>错题复练</h2>" : "") +
     staff(dot(172, y, 14) + label(172, y + 6, f, 17, "white")) +
     '<div class="row">' +
     select(
@@ -347,26 +354,44 @@ function quiz() {
     ) +
     select("品", ["空弦", "1 品", "2 品", "3 品", "4 品"]) +
     button("检查答案", "", 'class="primary"') +
-    '</div><div role="status"></div>';
+    '</div><div role="status"></div><div id="practice"></div>';
   const [a, b] = document.querySelectorAll("section select"),
     btn = $("section button"),
     result = $("[role=status]");
+  function stats() {
+    $("#stats").textContent = `本次答对 ${correct} / ${attempts} 次 · 待复练 ${mistakes.size} 题`;
+    $("#practice").innerHTML = reviewing
+      ? button("返回随机题", "quiz()")
+      : mistakes.size ? button("重练错题", "quiz(true)") : "";
+  }
+  stats();
   btn.onclick = () => {
     const ok = a.selectedIndex === s - 1 && b.selectedIndex === f;
+    attempts++;
+    if (ok) {
+      correct++;
+      if (reviewing) mistakes.delete(point);
+    } else mistakes.add(point);
+    stats();
+    a.disabled = b.disabled = btn.disabled = true;
     result.innerHTML =
       `<p>${ok ? "答对了！" : "再看一眼。"}从上数第 ${s} 条线是 ${s} 弦，数字 ${f} 表示${f ? f + " 品" : "空弦"}。</p>` +
-      button(ok ? "下一题" : "重试", ok ? "quiz()" : "retry()");
+      (ok ? reviewing && mistakes.size
+        ? button("下一道错题", "quiz(true)")
+        : button(reviewing ? "错题已清空，继续随机练习" : "下一题", "quiz()")
+        : button("重试", "retry()"));
+    result.querySelector("button").focus();
   };
   a.focus({ preventScroll: true });
 }
 function retry() {
   $("[role=status]").textContent = "";
+  document.querySelectorAll("section select, section .primary").forEach(el => el.disabled = false);
   $("section select").focus();
 }
-function chord() {
-  const name = tasks[index],
-    [frets, fingers] = chords[name];
-  const diagram = svg(
+function diagram(name) {
+  const [frets, fingers] = chords[name];
+  return svg(
     300,
     244,
     name + "，6 到 1 弦 " + frets,
@@ -390,8 +415,11 @@ function chord() {
       }),
     360,
   );
+}
+function chord() {
+  const name = tasks[index], [frets, fingers] = chords[name];
   $("section").innerHTML =
-    diagram +
+    diagram(name) +
     '<div class="tip">○ 空弦　× 禁弹　圆点内是指号<br>1 食指　2 中指　3 无名指　4 小指</div><h2>逐弦检查</h2><p>从粗到细，确认每根可弹弦都清晰，再打勾。</p>' +
     checks(
       Array.from(
@@ -459,4 +487,180 @@ function timer(n) {
     }, 150);
   };
 }
-go(index, false);
+
+function showPage(content, hash) {
+  clearInterval(interval);
+  document.body.className = "wide";
+  history.replaceState(null, "", hash);
+  main.innerHTML = content;
+  main.focus({ preventScroll: true });
+  scrollTo(0, 0);
+}
+
+function home() {
+  const descriptions = ["认部位、辨琴弦，练习持琴与按弦。", "从线和数字找到弦与品，再做小测。", "对照指法图，逐一练习五种手型。"];
+  const done = tasks.filter(t => saved[t]).length;
+  showPage(`
+    <section class="welcome">
+      <small>六弦入门　 /　零基础自学</small>
+      <h1>${done === tasks.length ? "今天，再练五分钟" : tasks[index]}</h1>
+      <p>第 ${index + 1} 步 · ${goals[index] || "看清指位，慢慢按下再松开。"}</p>
+      ${button(done === tasks.length ? "查看复练清单" : done || index ? "继续学习 →" : "开始学习 →", "go(index)", 'class="primary"')}
+    </section>
+    <h2>学习路径</h2>
+    <div class="cards">${chapters.map((title, j) => {
+      const count = steps[j].filter(t => saved[t]).length;
+      const next = steps[j].find(t => !saved[t]) || steps[j][0];
+      return button(`<small>第 0${j + 1} 课　 ·　${count} / ${steps[j].length}</small>
+        <span>${title} →</span>${descriptions[j]}`, `go(${tasks.indexOf(next)})`);
+    }).join("")}</div>
+    <h2>公版曲库</h2>
+    <div class="cards library">${button("<span>小星星 · 莫扎特主题 →</span>入门进阶　·　单音六线谱　·　从第一句开始", "library()")}</div>
+    <h2>自由练习</h2>
+    <div class="cards pair">
+      ${button("<span>双和弦换指 →</span>选两个手型，看哪些手指可以留在原位。", "exchange()")}
+      ${button(`<span>弦与品小测 →</span>本次答对 ${correct} / ${attempts} 次 · 待复练 ${mistakes.size} 题`, "go(5)")}
+    </div>`, "#home");
+}
+
+let pair = ["Am", "C"], swaps = 0;
+function position(name, finger) {
+  const [frets, fingers] = chords[name];
+  const i = fingers.indexOf(finger);
+  return i < 0 ? "" : `${6 - i} 弦 ${frets[i]} 品`;
+}
+function exchange() {
+  showPage(`
+    ${button("← 首页", "home()")}
+    <h1>双和弦换指</h1>
+    <p>左右手放松，先摆好手型一，再慢慢换到手型二。每换一次，自己记一次。换组选项会清零。</p>
+    <div class="cards pair">${pair.map((name, i) => `
+      <section><label>手型${i ? "二" : "一"}　
+        <select onchange="changeShape(${i}, this.value)">${steps[2].map(t =>
+          `<option ${t === name ? "selected" : ""} ${t === pair[1-i] ? "disabled" : ""}>${t}</option>`).join("")}</select>
+      </label><div class="shape"></div></section>`).join("")}</div>
+    <p>○ 空弦　× 跳过　1 食指　2 中指　3 无名指</p>
+    <section><div id="moves" aria-live="polite"></div>
+      <div class="row">${button("换好一次 +1", "countSwap(swaps+1)", 'class="primary"')}${button("清零", "countSwap(0)")}</div>
+      <output></output>
+    </section>`, "#exchange");
+  updateShapes();
+}
+function changeShape(i, name) {
+  pair[i] = name;
+  swaps = 0;
+  updateShapes();
+}
+function updateShapes() {
+  document.querySelectorAll(".shape").forEach((el, i) => {
+    el.innerHTML = diagram(pair[i]);
+    for (const opt of el.parentNode.querySelectorAll("option"))
+      opt.disabled = opt.value === pair[1-i];
+  });
+  const fixed = [], moving = [];
+  ["食指", "中指", "无名指"].forEach((finger, i) => {
+    const [a, b] = pair.map(name => position(name, String(i+1)));
+    if (a && a === b) fixed.push(finger + "留在 " + a);
+    else if (a || b) moving.push(finger + "　" + (a || "松开") + " → " + (b || "松开"));
+  });
+  $("#moves").innerHTML = `<b>${pair.join(" → ")} · ${fixed.length ? fixed.join("，") : "没有可原位保留的手指"}</b>
+    <div>${moving.join("<br>")}</div>`;
+  countSwap(swaps);
+}
+function countSwap(n) {
+  swaps = n;
+  $("output").textContent = `已换 ${n} 次 · 下次从 ${pair[n%2]} 换到 ${pair[1-n%2]}`;
+}
+
+// K.265, TEMA, right hand. Durations in sixteenths, 0 marks a grace note.
+const theme = [
+  "CC", "GG", "AA", "GG", "FF", "EE", "D4 D3 E1", "C8",
+  "GG", "FF", "EE", "DD", "GG", "FF", "E4 F0 E0 D0 E3 F1", "ED",
+  "CC", "GG", "AA", "GG", "FF", "EE", "D4 E0 D0 C0 D3 E1", "C8",
+].map(bar => bar.includes(" ") ? bar.split(" ") :
+  bar.length === 2 && /[0-9]/.test(bar) ? [bar] : [...bar].map(n => n + "4"));
+const pitchMap = {
+  C: [3, 0, "G3"], D: [3, 2, "A3"], E: [2, 0, "B3"],
+  F: [2, 1, "C4"], G: [2, 3, "D4"], A: [1, 0, "E4"],
+};
+const lengths = {0: "装饰音", 1: "十六分音符", 3: "附点八分音符", 4: "四分音符", 8: "二分音符"};
+function library() {
+  showPage(`
+    ${button("← 首页", "home()")}
+    <small>公版曲库　 /　入门进阶</small>
+    <h1>小星星</h1>
+    <p>莫扎特 · 主题单音版　｜　2/4 拍　｜　1–3 弦，空弦至 3 品</p>
+    <section>
+      <label>分句练习　
+        <select id="phrase" onchange="renderPhrase(+this.value)">
+          <option value="0">第一句 · 1–8 小节</option>
+          <option value="1">第二句 · 9–16 小节</option>
+          <option value="2">第三句 · 17–24 小节</option>
+        </select>
+      </label>
+      <p id="hint"></p>
+      <div class="reader"><div id="note" aria-live="polite"></div>
+      <div class="row">${button("上一音", "stepNote(-1)")}${button("下一音", "stepNote(1)", 'class="primary"')}</div>
+      </div>
+      <div id="bars"></div>
+      <p>从上往下是 1 至 6 弦，圆内数字是品数。每小节两拍，格宽只为方便点选。下方数字表示拍数，饰表示原谱小音符，不另加拍。</p>
+    </section>
+    <h2>原谱与读法</h2>
+    <p>先将第一句练两遍，再把第二、三句连起来练两遍。第 8、24 小节各保持两拍。第 15、23 小节的小音符连到后面的附点音。</p>
+    <p>W. A. Mozart《Ah, vous dirai-je maman》十二变奏曲 K.265，莱比锡 Breitkopf &amp; Härtel，1878 年，第 36 页 TEMA 第 1–24 小节。仅取右手主题，整体下移 17 个半音至 G 大调，标准调弦，未收录变奏。</p>
+    <a href="https://imslp.org/wiki/12_Variations_on_%27Ah%2C_vous_dirai-je_maman%27%2C_K.265/300e_%28Mozart%2C_Wolfgang_Amadeus%29">IMSLP #24784 版本目录</a>　<a href="https://commons.wikimedia.org/wiki/File:Mozart_K_265.jpg">主题扫描图</a>`, "#theme");
+  renderPhrase(0);
+}
+let selectedNote = 0;
+function renderPhrase(part) {
+  $("#hint").textContent = [
+    "先找 3 弦空弦，再找到 2 弦 3 品。点数字看位置，先练前两小节。",
+    "注意第 15 小节的三个装饰音。第 16 小节有两个不同的音。",
+    "开头和第一句相同。留意第 23 小节的装饰音，最后一个音保持两拍。",
+  ][part];
+  let n = 0;
+  $("#bars").innerHTML = repeat(8, i => {
+    const bar = part * 8 + i;
+    return `<div class="measure"><small>第 ${bar + 1} 小节</small>
+      <div class="strings">${theme[bar].map(([name, duration]) => {
+        const [s, f] = pitchMap[name];
+        return button(`<span style="top:${(s-1)*18}px">${f}</span><small>${duration === "0" ? "饰" : duration / 4}</small>`,
+          `pickNote(${n++})`, `data-bar="${bar}" data-tone="${name}" data-duration="${duration}" aria-label="第 ${bar+1} 小节，${s} 弦 ${f} 品，${lengths[duration]}"`);
+      }).join("")}</div></div>`;
+  });
+  pickNote(0);
+}
+function pickNote(n) {
+  selectedNote = n;
+  const notes = document.querySelectorAll(".strings button");
+  notes.forEach((el, i) => el.setAttribute("aria-pressed", i === n));
+  const {bar, tone, duration} = notes[n].dataset;
+  const [s, f, pitch] = pitchMap[tone];
+  $("#note").textContent = `第 ${+bar+1} 小节 · ${s} 弦 ${f ? f+" 品" : "空弦"} · ${pitch} · ${lengths[duration]}`;
+  const [prev, next] = document.querySelectorAll(".reader button");
+  const active = document.activeElement;
+  prev.disabled = !n;
+  next.disabled = n === notes.length - 1 && $("#phrase").value === "2";
+  next.textContent = next.disabled ? "已到句末" : n === notes.length - 1 ? "下一句" : "下一音";
+  if (active === prev && prev.disabled) next.focus();
+  if (active === next && next.disabled) prev.focus();
+}
+function stepNote(delta) {
+  if (selectedNote + delta === document.querySelectorAll(".strings button").length) {
+    const select = $("#phrase");
+    select.selectedIndex++;
+    renderPhrase(select.selectedIndex);
+  } else pickNote(selectedNote + delta);
+  const target = $('.strings [aria-pressed="true"]');
+  const bounds = target.getBoundingClientRect();
+  if (bounds.top < $(".reader").getBoundingClientRect().bottom || bounds.bottom > innerHeight)
+    target.scrollIntoView({block: "center"});
+}
+
+if (location.hash === "#lesson") go(index, false);
+else {
+  save();
+  if (location.hash === "#theme") library();
+  else if (location.hash === "#exchange") exchange();
+  else home();
+}

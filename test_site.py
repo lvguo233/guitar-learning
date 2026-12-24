@@ -5,16 +5,63 @@ from playwright.sync_api import sync_playwright
 url = os.getenv("SITE_URL", "http://127.0.0.1:8080/")
 with sync_playwright() as pw:
     browser = pw.webkit.launch() if os.getenv("WEBKIT") else pw.chromium.launch(executable_path=which('chromium'), args=['--no-sandbox'])
+    print(browser.browser_type.name, browser.version, url)
     for width in [320, 390, 1280]:
-        page = browser.new_page(viewport={'width': width, 'height': 850}, has_touch=width<800)
+        options = dict(viewport={'width': width, 'height': 850},
+                       has_touch=width < 800, is_mobile=width < 800)
+        if browser.browser_type.name == 'webkit' and width == 390:
+            options = pw.devices['iPhone 13']
+        page = browser.new_page(**options)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.clock.install()
         page.goto(url)
+        def shot(name):
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if os.getenv("SHOTS") and width != 390:
+                page.screenshot(path=f"docs/{name}-{width}.png", full_page=True)
+
+        shot("home")
+        page.locator('.library button').press('Enter')
+        shot("theme")
+        page.locator('.measure').last.locator('button').click()
+        page.locator('.reader .primary').press('Enter')
+        assert page.input_value('#phrase') == '1'
+        assert '第 9 小节' in page.inner_text('#note')
+        for part in range(3):
+            page.select_option('#phrase', str(part))
+            assert page.locator('.measure').count() == 8
+            for bar in page.locator('.measure').all():
+                assert sum(int(b.get_attribute("data-duration"))
+                           for b in bar.locator("button").all()) == 8
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        for btn in page.locator('.measure').nth(6).locator('button').all():
+            btn.tap() if width < 800 else btn.click()
+            assert btn.get_attribute('aria-pressed') == 'true'
+        assert page.evaluate("""() => Object.entries(pitchMap).every(([key,[s,f]]) =>
+          [64,59,55][s-1] + f === ({C:72,D:74,E:76,F:77,G:79,A:81})[key]-17)""")
+        page.click('.brand')
+        page.get_by_text('双和弦换指 →').click()
+        shot("pair")
+        assert '食指留在 2 弦 1 品' in page.inner_text('#moves')
+        assert '中指留在 4 弦 2 品' in page.inner_text('#moves')
+        page.locator('main .primary').press('Enter')
+        assert '已换 1 次' in page.inner_text('output')
+        page.get_by_text('清零', exact=True).click()
+        assert '已换 0 次' in page.inner_text('output')
+        page.locator('select').first.select_option('G')
+        page.locator('select').last.select_option('D')
+        assert '没有可原位保留' in page.inner_text('#moves')
+        page.click('.brand')
+        page.click('.welcome button')
         page.set_default_timeout(3500)
         assert page.evaluate("document.styleSheets[0].cssRules.length")
         for i in range(11):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), i
+            assert page.evaluate('innerWidth') == width
+            if width < 800:
+                assert page.evaluate("""Array.from(document.querySelectorAll('select'))
+                    .every(el => parseFloat(getComputedStyle(el).fontSize) >= 16)""")
             assert '过关自查' in page.inner_text('main')
             assert not page.locator('aside').count()
             if i == 4 and os.getenv("SHOTS"):
@@ -43,6 +90,17 @@ with sync_playwright() as pw:
                 b.select_option(index=f)
                 page.click('section button')
                 assert '答对' in page.inner_text('[role=status]')
+                assert '1 / 2 次 · 待复练 1 题' in page.inner_text('#stats')
+                page.click('#practice button')
+                assert int(page.get_attribute('section circle','cy')) == 25 + 32*s
+                assert int(page.locator('section text').last.text_content()) == f
+                a.select_option(index=s)
+                b.select_option(index=f)
+                page.click('section button')
+                assert '2 / 3 次 · 待复练 0 题' in page.inner_text('#stats')
+                page.click('.brand')
+                page.get_by_text('继续学习 →').click()
+                assert '弦与品小测' in page.inner_text('h1')
             if i>=6:
                 expected=['022000','x02210','x32010','320003','xx0232'][i-6]
                 fingers=['023000','002310','032010','210003','000132'][i-6]
@@ -108,6 +166,7 @@ with sync_playwright() as pw:
         page.add_init_script(setup)
         page.goto(url)
         assert '进度不保存' in page.inner_text('#progress')
+        page.click('.welcome button')
         page.locator('footer .primary').press('Enter')
         assert page.get_attribute('progress', 'value') == '1'
         page.close()
@@ -115,6 +174,7 @@ with sync_playwright() as pw:
 
     page = browser.new_page()
     page.goto(url)
+    page.locator('.welcome button').press('Enter')
     for step in range(11):
         for _ in range(45):
             page.keyboard.press('Tab')
