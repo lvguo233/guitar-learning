@@ -18,11 +18,19 @@ const tasks = steps.flat();
 let saved = {},
   local = true;
 try {
-  saved = JSON.parse(localStorage.getItem(key)) || {};
+  const data = JSON.parse(localStorage.getItem(key) ?? "{}");
+  const valid = data && typeof data === "object" && !Array.isArray(data) &&
+    Object.entries(data).every(([name, value]) => {
+      if (name === "index") return Number.isInteger(value) && value >= 0 && value < tasks.length;
+      if (tasks.includes(name)) return typeof value === "boolean";
+      return steps[2].some((chord) => name === chord + "评分") && [0, 1, 2].includes(value);
+    });
+  if (valid) saved = data;
+  else local = false;
 } catch {
   local = false;
 }
-let index = tasks[saved.index] ? Number(saved.index) : 0,
+let index = saved.index ?? 0,
   interval;
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const repeat = (n, fn) => range(n).map(fn).join("");
@@ -39,16 +47,36 @@ const svg = (w, h, title, body, max = w) =>
 function save() {
   saved.index = index;
   try {
-    localStorage.setItem(key, JSON.stringify(saved));
+    if (local) localStorage.setItem(key, JSON.stringify(saved));
   } catch {
     local = false;
   }
   $("#progress").innerHTML =
-    `<progress aria-label="学习进度" max="11" value="${tasks.filter((t) => saved[t]).length}"></progress>${tasks.filter((t) => saved[t]).length} / 11 · ${local ? "已存本机" : "仅本次有效"}`;
+    `<progress aria-label="学习进度" max="11" value="${tasks.filter((t) => saved[t]).length}"></progress>${tasks.filter((t) => saved[t]).length} / 11 · ${local ? "已存本机" : "进度不保存"}`;
 }
+const goals = [
+  "不看图，依次指出琴身、琴颈、琴弦和品格。",
+  "从粗到细指出六根弦并说出弦名，再对照图核对，六根全对。",
+  "坐稳并放松双肩，右手连续三次碰到指定弦，不碰邻弦。",
+  "同一品按下再松开三次，每次都靠近品丝且不压在品丝上。",
+  "先说出四个标记的弦号和品数，再逐个点选核对，指出同列的两个标记。",
+  "独立答对一题。若答错，重试后再换一道题自测。",
+];
+const review = `<aside class="tip" tabindex="-1" aria-labelledby="review-title">
+  <h2 id="review-title">全部完成 · 5 分钟复练</h2>
+  <label><input type="checkbox">1 分钟　从粗到细指认六根弦，核对弦名。</label>
+  <label><input type="checkbox">1 分钟　回想空弦和同列标记的含义，各说一次。</label>
+  <label><input type="checkbox">3 分钟　任选一个和弦，每分钟分别练摆指、逐弦检查、松开再按。</label>
+</aside>`;
 function finish() {
+  if ($("aside")) return $("aside").focus();
   saved[tasks[index]] = true;
-  go(Math.min(10, index + 1));
+  if (tasks.every((name) => saved[name])) {
+    go(index, false);
+    $("aside").focus();
+  } else {
+    go(index === 10 ? tasks.findIndex((name) => !saved[name]) : index + 1);
+  }
 }
 function go(i, focus = true) {
   clearInterval(interval);
@@ -93,8 +121,10 @@ function go(i, focus = true) {
   main.innerHTML = `<small>第 0${chapter + 1} 课　 /　步骤 ${i - start + 1} / ${steps[chapter].length}　${saved[title] ? "✓ 已完成" : ""}</small>
  <h1>${title}${chapter === 2 ? " 和弦" : ""}</h1>
  <p>${intros[i] || "只练这一个手型。手指按下，再完全松开，慢慢重复。"}</p>
+ <p><b>过关自查</b>　${goals[i] || `对照 ${title} 图，连续三次独立摆好手型，每次检查指位、空弦和跳过的弦。`}</p>
+ ${tasks.every((name) => saved[name]) ? review : ""}
  <select class="jump" aria-label="选择练习步骤" onchange="go(+this.value)">${tasks.map((t, n) => `<option value="${n}" ${i === n ? "selected" : ""}>${n + 1}. ${t} ${saved[t] ? "✓" : ""}</option>`).join("")}</select>
- <section></section><footer>${button("← 上一步", "go(index-1)", i ? "" : "disabled")}${button(i < 10 ? "完成并继续 →" : saved.D ? "已完成 ✓" : "完成本步", "finish()", 'class="primary"')}</footer>`;
+ <section></section><footer>${button("← 上一步", "go(index-1)", i ? "" : "disabled")}${button(tasks.every((name) => saved[name]) ? "查看复练清单" : i < 10 ? "完成并继续 →" : "完成本步", "finish()", 'class="primary"')}</footer>`;
   ([structure, tuning, hold, press, tab, quiz][i] || chord)();
   if (focus) {
     main.focus({ preventScroll: true });
@@ -395,16 +425,19 @@ function timer(n) {
     "全部松开，再按回同一手型，反复练习",
   ];
   const box = $("#timer");
+  const restoreFocus = box.contains(document.activeElement);
   if (n === 3) {
     box.innerHTML =
       "练习结束，请在下方自评。 " + button("再练一次", "timer(0)");
+    if (restoreFocus) box.querySelector("button").focus();
     return;
   }
-  box.innerHTML = `<div class="tip">${n + 1} / 3　${stages[n]}</div><div class="row"><b>30 秒</b>${button("开始", "")}${button("重置", `timer(${n})`)}${button(n === 2 ? "结束" : "下一步", `timer(${n + 1})`)}</div>`;
+  box.innerHTML = `<div class="tip" id="phase">${n + 1} / 3　${stages[n]}</div><div class="row"><b>30 秒</b>${button("开始", "", 'aria-describedby="phase"')}${button("重置", `timer(${n})`)}${button(n === 2 ? "结束" : "下一步", `timer(${n + 1})`)}</div>`;
   let remaining = 30000,
     end,
     running = false;
   const btn = box.querySelector("button");
+  if (restoreFocus) btn.focus();
   btn.onclick = () => {
     if (running) {
       remaining = Math.max(0, end - Date.now());
