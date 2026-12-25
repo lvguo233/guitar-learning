@@ -4,13 +4,13 @@
 
 ## Windows 离线版
 
-**[下载六弦入门离线版 ZIP](https://raw.githubusercontent.com/lvguo233/guitar-learning/95b0330237e192737a15893c7f6caa565195279a/dist/Guitar-offline.zip)** · [从 GitHub 文件页下载 ZIP](https://github.com/lvguo233/guitar-learning/blob/95b0330237e192737a15893c7f6caa565195279a/dist/Guitar-offline.zip) · [查看单文件 HTML](https://github.com/lvguo233/guitar-learning/blob/8116cffe1cba49dbab922a1d2501dfabb7a13226/dist/Guitar.html)
+**[下载六弦入门 v0.1.0 离线 ZIP](https://github.com/lvguo233/guitar-learning/releases/download/v0.1.0/Guitar-offline-v0.1.0.zip)** · [打开正式发布页](https://github.com/lvguo233/guitar-learning/releases/tag/v0.1.0)
 
-1. 点击上面的 ZIP 下载链接。如果直连打不开，进入 GitHub 文件页，点击右上角的下载图标（Download raw file）。下载完成后即可断网。
-2. 在 Windows 文件资源管理器里右键单击 `Guitar-offline.zip`，选择「全部解压」，把它解压到打算长期保留的文件夹。
+1. 点击上方 ZIP 链接，或在正式发布页的 **Assets** 下选择 **Guitar-offline-v0.1.0.zip**。请勿选择 Source code 源码包。下载完成后即可断网。
+2. 在 Windows 文件资源管理器里右键单击 `Guitar-offline-v0.1.0.zip`，选择「全部解压」，把它解压到打算长期保留的文件夹。
 3. 打开解压后的文件夹，双击 **Guitar.html**。如果系统询问打开方式，选择 Edge 或 Chrome。地址栏应以 `file://` 开头。
 
-包内只有一个 HTML，已内嵌样式、交互代码和图示。无需安装、Python、服务器、端口、账号或联网。学习过程静音，只有主动打开原谱来源链接才需要联网。也可以在上方 HTML 文件页点击 **Download raw file** 单独下载。
+包内只有一个 HTML，已内嵌样式、交互代码和图示。无需安装、Python、服务器、端口、账号或联网。学习过程静音，只有主动打开原谱来源链接才需要联网。
 
 **进度限制**　请尽量用同一个浏览器、同一个用户配置和同一个文件路径打开。各浏览器对本地文件存储的支持不同，改名、移动文件、换浏览器、隐私浏览或清除浏览数据都可能导致进度不可见。显示「进度不保存」时仍可练习，刷新或关闭后会丢失本次进度。进度不会写回 HTML，也不会随 ZIP 转移。
 
@@ -41,7 +41,7 @@
 
 ### 构建与离线测试
 
-运行 `python3 build_offline.py`（Windows 可用 `py build_offline.py`）。构建只用 Python 3 标准库，从 `index.html`、`style.css`、`app.js` 生成 `dist/Guitar.html` 和 `dist/Guitar-offline.zip`。不要手改产物。固定 ZIP 时间、元数据和换行，同一源码重复构建后可用 `git diff --exit-code -- dist` 核对。更新版本时先提交源码及产物，再将本页顶部各下载链接的提交号更新到新产物并验证下载。
+运行 `python3 build_offline.py`（Windows 可用 `py build_offline.py`）。构建只用 Python 3 标准库，从 `index.html`、`style.css`、`app.js` 生成 `dist/Guitar.html` 和 `dist/Guitar-offline.zip`。不要手改产物。固定 ZIP 时间、元数据和换行，同一源码重复构建后可用 `git diff --exit-code -- dist` 核对。更新版本时，先验证正式发布页的 ZIP 附件能匿名下载、解压和离线运行，再更新本页顶部的版本号及链接。
 
 可选的开发测试会把 ZIP 解压到含中文和空格的临时目录，比对单文件内容，直接用 `file://` 载入，无需启动本地服务。
 
