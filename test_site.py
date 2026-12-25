@@ -1,9 +1,31 @@
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 from shutil import which
 from playwright.sync_api import sync_playwright
 
 url = os.getenv("SITE_URL", "http://127.0.0.1:8080/")
-with sync_playwright() as pw:
+offline = bool(os.getenv("OFFLINE"))
+errors, requests = [], []
+
+
+def new_page(**options):
+    page = browser.new_page(offline=offline, **options)
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    if offline:
+        page.on("request", lambda req: requests.append(req.url))
+    return page
+
+
+with TemporaryDirectory(prefix="六弦入门 ") as folder, sync_playwright() as pw:
+    if offline:
+        with ZipFile("dist/Guitar-offline.zip") as archive:
+            assert archive.namelist() == ["Guitar.html"]
+            path = Path(archive.extract("Guitar.html", folder))
+        assert path.read_bytes() == Path("dist/Guitar.html").read_bytes()
+        url = path.as_uri()
+
     browser = pw.webkit.launch() if os.getenv("WEBKIT") else pw.chromium.launch(executable_path=which('chromium'), args=['--no-sandbox'])
     print(browser.browser_type.name, browser.version, url)
     for width in [320, 390, 1280]:
@@ -11,11 +33,11 @@ with sync_playwright() as pw:
                        has_touch=width < 800, is_mobile=width < 800)
         if browser.browser_type.name == 'webkit' and width == 390:
             options = pw.devices['iPhone 13']
-        page = browser.new_page(**options)
-        errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
+        page = new_page(**options)
         page.clock.install()
         page.goto(url)
+        if offline:
+            assert page.evaluate("!navigator.onLine && location.protocol === 'file:'")
         def shot(name):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             if os.getenv("SHOTS") and width != 390:
@@ -162,7 +184,7 @@ with sync_playwright() as pw:
         """localStorage.setItem('sixStrings.v1','{"index":"map","D":1}')""",
         "localStorage.setItem('sixStrings.v1','[]')",
     ]:
-        page = browser.new_page()
+        page = new_page()
         page.add_init_script(setup)
         page.goto(url)
         assert '进度不保存' in page.inner_text('#progress')
@@ -172,7 +194,7 @@ with sync_playwright() as pw:
         page.close()
     print('storage passed')
 
-    page = browser.new_page()
+    page = new_page()
     page.goto(url)
     page.locator('.welcome button').press('Enter')
     for step in range(11):
@@ -188,3 +210,8 @@ with sync_playwright() as pw:
     assert page.locator('aside input').first.is_checked()
     print('keyboard passed')
     browser.close()
+    assert not errors, errors
+    if offline:
+        unexpected = [u for u in requests if u.split("#")[0] != url]
+        assert requests and not unexpected, unexpected
+        print(len(requests), "local document loads, 0 external requests, 0 JS errors")
