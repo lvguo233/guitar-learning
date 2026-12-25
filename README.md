@@ -1,10 +1,16 @@
 # 六弦入门
 
+**给零基础练琴的中文网站。** 从认识吉他、读六线谱开始，练五种常用开放和弦，再用《小星星》把读谱变成一首能弹出来的曲子。
+
+[下载试用版 ZIP](https://github.com/lvguo233/guitar-learning/archive/145c5ee393540fdcb5df84824ef69c1ab1800323.zip) · [查看开发分支](https://github.com/lvguo233/guitar-learning/tree/feat/guitar-basics) · [查看草稿 PR](https://github.com/lvguo233/guitar-learning/pull/1)
+
+当前尚未上线。如果当前分支没有 `index.html`，请下载试用包或切换到开发分支，再按下方步骤启动。
+
 简体中文零基础吉他静音练习站。使用 HTML、CSS、原生 JavaScript 和内联 SVG，无构建步骤、外部运行依赖、账号或后端。仅点击原谱来源时访问外站。
 
 ## 本地启动
 
-在仓库根目录运行 `python3 -m http.server 8080 --bind 127.0.0.1`，打开 http://127.0.0.1:8080/ 。按 Ctrl+C 停止。
+在含有 `index.html` 的目录启动本地服务器：Windows 用 `py -m http.server 8080 --bind 127.0.0.1`，macOS / Linux 用 `python3 -m http.server 8080 --bind 127.0.0.1`。打开 http://127.0.0.1:8080/ ，按 Ctrl+C 停止。
 
 首页可开始或继续学习，点击左上角「六弦入门」返回首页。课程卡进入该课首个未完成步骤，全部完成后可从头复习。三课共 11 步，涵盖标准调弦、持琴和杂音自查，六线谱定位与随机小测，以及 Em、Am、C、G、D 的独立练习。点击或用 Tab 和回车操作，手机可用下拉菜单跳步。每段计时 30 秒，结束后手动开始下一段，切换步骤会停止计时。
 
@@ -74,8 +80,8 @@ SHOTS=1 更新以下截图。
 
 | 页面 | 桌面 | 窄屏 |
 |---|---|---|
-| 首页 | [1280](docs/home-1280.png) | [320](docs/home-320.png) |
-| 换指 | [1280](docs/pair-1280.png) | [320](docs/pair-320.png) |
-| 曲库 | [1280](docs/theme-1280.png) | [320](docs/theme-320.png) |
+| 首页 | [1280](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/home-1280.png) | [320](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/home-320.png) |
+| 换指 | [1280](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/pair-1280.png) | [320](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/pair-320.png) |
+| 曲库 | [1280](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/theme-1280.png) | [320](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/theme-320.png) |
 
-读谱页截图　[桌面](docs/1280.png) · [手机](docs/390.png) · [窄屏](docs/320.png)。
+读谱页截图　[桌面](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/1280.png) · [手机](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/390.png) · [窄屏](https://github.com/lvguo233/guitar-learning/blob/145c5ee393540fdcb5df84824ef69c1ab1800323/docs/320.png)。
