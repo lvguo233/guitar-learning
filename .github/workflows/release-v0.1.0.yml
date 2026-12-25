@@ -1,0 +1,53 @@
+name: Publish offline v0.1.0
+on:
+  push:
+    branches: [feat/guitar-basics]
+    paths: [.github/workflows/release-v0.1.0.yml]
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'lvguo233/guitar-learning' && github.event.before == '023452c8cd154095bd3fae190b5f382ed4efe2a6' && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      SOURCE: 95b0330237e192737a15893c7f6caa565195279a
+      ASSET: Guitar-offline-v0.1.0.zip
+      GH_REPO: lvguo233/guitar-learning
+    steps:
+      - name: Rebuild verified source and check archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 "https://github.com/$GH_REPO.git" "$SOURCE"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python3 build_offline.py
+          git diff --exit-code -- dist
+          cp dist/Guitar-offline.zip "$ASSET"
+          echo "3543c68055d240621c27f7354d69627c59b7ba28ccb12c37d2334db4d6cd4aaf  $ASSET" | sha256sum -c -
+          test "$(unzip -Z1 "$ASSET")" = Guitar.html
+          unzip -t "$ASSET"
+          unzip -p "$ASSET" Guitar.html | cmp - dist/Guitar.html
+      - name: Publish only after successful asset upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tags=$(git ls-remote "https://github.com/$GH_REPO.git" refs/tags/v0.1.0)
+          test -z "$tags"
+          releases=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name=="v0.1.0") | .id')
+          test -z "$releases"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          下载 **Guitar-offline-v0.1.0.zip**，在 Windows 右键选择「全部解压」，双击 **Guitar.html**。无需安装、服务器、联网或账号。Source code 是源码包。
+
+          包含中文课程、六线谱小测与错题复练、五种开放和弦、双和弦换指和《小星星》静音读谱。请固定浏览器和文件路径以保留进度。
+
+          Linux 上已验证 Qt WebEngine（Chromium 134）离线文件和 Chromium 156 静态站点。Windows 真机、Edge、Safari 和手机真机未实测。
+
+          SHA-256 `3543c68055d240621c27f7354d69627c59b7ba28ccb12c37d2334db4d6cd4aaf`
+          NOTES
+          gh release create v0.1.0 "$ASSET" --target "$SOURCE" --title '六弦入门 v0.1.0 · 离线版' --notes-file "$RUNNER_TEMP/notes.md"
