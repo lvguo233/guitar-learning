@@ -2,15 +2,21 @@
 
 **给零基础练琴的中文网站。** 从认识吉他、读六线谱开始，练五种常用开放和弦，再用《小星星》把读谱变成一首能弹出来的曲子。
 
-[下载试用版 ZIP](https://github.com/lvguo233/guitar-learning/archive/145c5ee393540fdcb5df84824ef69c1ab1800323.zip) · [查看开发分支](https://github.com/lvguo233/guitar-learning/tree/feat/guitar-basics) · [查看草稿 PR](https://github.com/lvguo233/guitar-learning/pull/1)
+## Windows 离线版
 
-当前尚未上线。如果当前分支没有 `index.html`，请下载试用包或切换到开发分支，再按下方步骤启动。
+**[下载六弦入门离线版 ZIP](https://github.com/lvguo233/guitar-learning/raw/8116cffe1cba49dbab922a1d2501dfabb7a13226/dist/Guitar-offline.zip)** · [查看单文件 HTML](https://github.com/lvguo233/guitar-learning/blob/8116cffe1cba49dbab922a1d2501dfabb7a13226/dist/Guitar.html)
 
-简体中文零基础吉他静音练习站。使用 HTML、CSS、原生 JavaScript 和内联 SVG，无构建步骤、外部运行依赖、账号或后端。仅点击原谱来源时访问外站。
+1. 点击上面的 ZIP 下载链接。下载完成后即可断网。
+2. 在 Windows 文件资源管理器里右键单击 `Guitar-offline.zip`，选择「全部解压」，把它解压到打算长期保留的文件夹。
+3. 打开解压后的文件夹，双击 **Guitar.html**。如果系统询问打开方式，选择 Edge 或 Chrome。地址栏应以 `file://` 开头。
 
-## 本地启动
+包内只有一个 HTML，已内嵌样式、交互代码和图示。无需安装、Python、服务器、端口、账号或联网。学习过程静音，只有主动打开原谱来源链接才需要联网。也可以在上方 HTML 文件页点击 **Download raw file** 单独下载。
 
-在含有 `index.html` 的目录启动本地服务器：Windows 用 `py -m http.server 8080 --bind 127.0.0.1`，macOS / Linux 用 `python3 -m http.server 8080 --bind 127.0.0.1`。打开 http://127.0.0.1:8080/ ，按 Ctrl+C 停止。
+**进度限制**　请尽量用同一个浏览器、同一个用户配置和同一个文件路径打开。各浏览器对本地文件存储的支持不同，改名、移动文件、换浏览器、隐私浏览或清除浏览数据都可能导致进度不可见。显示「进度不保存」时仍可练习，刷新或关闭后会丢失本次进度。进度不会写回 HTML，也不会随 ZIP 转移。
+
+[查看开发分支](https://github.com/lvguo233/guitar-learning/tree/feat/guitar-basics) · [查看草稿 PR](https://github.com/lvguo233/guitar-learning/pull/1)
+
+## 学习方式
 
 首页可开始或继续学习，点击左上角「六弦入门」返回首页。课程卡进入该课首个未完成步骤，全部完成后可从头复习。三课共 11 步，涵盖标准调弦、持琴和杂音自查，六线谱定位与随机小测，以及 Em、Am、C、G、D 的独立练习。点击或用 Tab 和回车操作，手机可用下拉菜单跳步。每段计时 30 秒，结束后手动开始下一段，切换步骤会停止计时。
 
@@ -29,9 +35,26 @@
 
 为限制在前三品，原谱实音 C5、D5、E5、F5、G5、A5 统一下移 17 个半音，依次为 G3、A3、B3、C4、D4、E4。标准调弦下分别在 3 弦 0/2 品、2 弦 0/1/3 品、1 弦空弦。每小节 2 拍，第 7、15、23 小节的附点八分与十六分音符合计一拍，第 15、23 小节保留装饰音，第 8、24 小节以二分音符收束。
 
-## 测试
+## 开发者指南
 
-保持本地服务器运行，在另一个终端进入仓库根目录。自动测试需要 Python 3、Playwright 和 Chromium，仅开发验证时使用。
+下列步骤只供修改源码或复验使用。请先检出 `feat/guitar-basics` 并进入仓库根目录。默认分支仅展示说明。
+
+### 构建与离线测试
+
+运行 `python3 build_offline.py`（Windows 可用 `py build_offline.py`）。构建只用 Python 3 标准库，从 `index.html`、`style.css`、`app.js` 生成 `dist/Guitar.html` 和 `dist/Guitar-offline.zip`。不要手改产物。固定 ZIP 时间、元数据和换行，同一源码重复构建后可用 `git diff --exit-code -- dist` 核对。更新版本时先提交源码及产物，再将本页顶部两个链接的提交号更新到新产物并验证下载。
+
+可选的开发测试会把 ZIP 解压到含中文和空格的临时目录，比对单文件内容，直接用 `file://` 载入，无需启动本地服务。
+
+```sh
+python3 -m pip install PyQt6==6.10.0 PyQt6-WebEngine==6.10.0 PyQt6-Qt6==6.10.0 PyQt6-WebEngine-Qt6==6.10.0
+QT_QPA_PLATFORM=offscreen python3 test_offline.py
+```
+
+该测试使用 Qt WebEngine，仅放行解压出的 HTML，记录其他请求和 JS 错误。覆盖首页、课程、刷新恢复、换指、小测、曲库与禁用存储。Linux 云端已验证，未使用 Windows 真机。受管理的 Chromium 可能禁止打开本地文件，本轮该浏览器的离线测试被策略阻止。允许本地文件的环境可安装下方 Playwright 依赖后运行 `OFFLINE=1 python3 test_site.py`，在浏览器离线模式下执行完整回归。
+
+### 原始静态站点预览与测试
+
+仅在调试分离的源码时，用 `python3 -m http.server 8080 --bind 127.0.0.1` 启动预览并打开 http://127.0.0.1:8080/ 。保持服务运行，在另一个终端运行以下命令。结束后按 Ctrl+C 停止服务。
 
 ```sh
 python3 -m pip install 'playwright>=1.45'
@@ -47,7 +70,7 @@ python3 test_site.py
 
 先按每步的「过关自查」实做，再手动确认。页面不采集声音，也不自动判定动作。完成全部 11 步后，在标题下方查看 5 分钟复练清单。复练勾选仅在当前步骤有效。存储被禁用、写入失败或记录损坏时，页头显示「进度不保存」。不会覆盖损坏的记录。若愿意丢弃旧进度，可删除该站点的 sixStrings.v1 并刷新。
 
-## 静态托管
+### 可选的静态托管
 
 本地预览使用上面的 HTTP 服务。正式部署仅需三个站点文件，测试脚本和截图无需上传。根目录用 `/`，项目子目录用 `/guitar-learning/`。资源使用相对路径，页面切换使用 URL 片段，无需服务器路由重写。
 
@@ -55,7 +78,7 @@ python3 test_site.py
 2. 在静态托管平台选择该目录作为站点输出目录，跳过构建，设置默认文档为 index.html。也可以把三个文件直接上传到现有站点的子目录。
 3. 打开以斜杠结尾的目录地址，确认样式和交互正常，刷新后能恢复进度。同一域名、协议和端口下的不同路径共享进度。
 
-## 子路径复现和局限
+### 子路径复现和局限
 
 假设仓库目录名为 guitar-learning。在仓库根目录另开终端启动父目录服务，仅在本机测试，结束后按 Ctrl+C。
 
